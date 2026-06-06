@@ -33,9 +33,16 @@ export default function JoinCitySection() {
       return;
     }
 
+    const whatsappText = `Hello!\n\nHere are the details from the Join Your City form:\n\n*Name:* ${form.name.trim()}\n*Email:* ${form.email.trim()}\n*Phone:* ${form.phone.trim()}\n*City:* ${form.city.trim()}\n*Message:* ${form.message.trim() || 'N/A'}`;
+    const whatsappUrl = `https://wa.me/918511363376?text=${encodeURIComponent(whatsappText)}`;
+    
+    // Open immediately without awaiting fetch so the browser doesn't block the popup
+    window.open(whatsappUrl, '_blank');
+
     setSubmitting(true);
     try {
-      const response = await fetch("http://localhost:3000/api/contact", {
+      // Send data to backend asynchronously in the background
+      await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -47,18 +54,13 @@ export default function JoinCitySection() {
         }),
       });
 
-      if (!response.ok) {
-        throw new Error("Failed to submit form");
-      }
-
-      const whatsappText = `Hello!\n\nHere are the details from the Join Your City form:\n\n*Name:* ${form.name.trim()}\n*Email:* ${form.email.trim()}\n*Phone:* ${form.phone.trim()}\n*City:* ${form.city.trim()}\n*Message:* ${form.message.trim() || 'N/A'}`;
-      const whatsappUrl = `https://wa.me/918511363376?text=${encodeURIComponent(whatsappText)}`;
-      window.open(whatsappUrl, '_blank');
-
       toast({ title: "Redirecting to WhatsApp", description: "Opening your WhatsApp to send the message." });
       setForm({ name: "", email: "", phone: "", city: "", message: "" });
-    } catch {
-      toast({ title: "Something went wrong", description: "Please try again later.", variant: "destructive" });
+    } catch (error) {
+      console.error("Failed to save to backend:", error);
+      // We already opened WhatsApp, so no need to show an error to the user
+      toast({ title: "Redirecting to WhatsApp", description: "Opening your WhatsApp to send the message." });
+      setForm({ name: "", email: "", phone: "", city: "", message: "" });
     } finally {
       setSubmitting(false);
     }

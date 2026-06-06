@@ -1,62 +1,46 @@
 import express from 'express';
 import cors from 'cors';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from './generated/prisma';
 import dotenv from 'dotenv';
+import { PrismaMariaDb } from '@prisma/adapter-mariadb';
+import mysql from 'mysql2/promise';
 
 dotenv.config();
 
 const app = express();
-const prisma = new PrismaClient();
 const PORT = process.env.PORT || 3000;
+
+// Setup Prisma with the MariaDB adapter
+const connectionString = process.env.DATABASE_URL || "mysql://johndoe:randompassword@db:3306/mydb";
+const adapter = new PrismaMariaDb(connectionString);
+const prisma = new PrismaClient({ adapter });
 
 app.use(cors());
 app.use(express.json());
 
-// Health check endpoint
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Backend is running' });
-});
-
-// Example route to test Prisma
-app.get('/api/test-db', async (req, res) => {
-  try {
-    // Attempting a simple raw query to test connection
-    await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: 'ok', message: 'Database connection successful' });
-  } catch (error) {
-    console.error('Database connection failed:', error);
-    res.status(500).json({ status: 'error', message: 'Database connection failed', error: String(error) });
-  }
-});
-
-// Contact submission endpoint
 app.post('/api/contact', async (req, res) => {
   try {
     const { name, email, phone, city, message } = req.body;
     
-    // Validate required fields
     if (!name || !email || !phone || !city) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
-    // Save to MySQL via Prisma
     const submission = await prisma.contactSubmission.create({
-      data: {
-        name,
-        email,
-        phone,
-        city,
-        message: message || null,
-      },
+      data: { name, email, phone, city, message }
     });
 
-    res.status(201).json({ success: true, data: submission });
+    res.status(201).json(submission);
   } catch (error) {
-    console.error('Failed to save contact submission:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error('Error saving contact submission:', error);
+    res.status(500).json({ error: 'Failed to save submission' });
   }
 });
 
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
+
 app.listen(PORT, () => {
-  console.log(`Server is running on http://localhost:${PORT}`);
+  console.log(`Backend server running on port ${PORT}`);
 });
